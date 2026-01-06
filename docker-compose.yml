@@ -1,0 +1,99 @@
+version: '3.8'
+
+services:
+  # Node 1 - Seed node
+  kvstore-1:
+    build: .
+    container_name: kvstore-1
+    hostname: kvstore-1
+    ports:
+      - "8081:8080"
+      - "7001:7000"
+    volumes:
+      - kvstore-1-data:/data
+    environment:
+      - NODE_ID=node-1
+    command: >
+      --node-id=node-1
+      --bind=0.0.0.0:7000
+      --http=0.0.0.0:8080
+      --data=/data
+      --profile=balanced
+    networks:
+      - kvstore-net
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # Node 2
+  kvstore-2:
+    build: .
+    container_name: kvstore-2
+    hostname: kvstore-2
+    ports:
+      - "8082:8080"
+      - "7002:7000"
+    volumes:
+      - kvstore-2-data:/data
+    environment:
+      - NODE_ID=node-2
+    command: >
+      --node-id=node-2
+      --bind=0.0.0.0:7000
+      --http=0.0.0.0:8080
+      --data=/data
+      --seeds=kvstore-1:7946
+      --profile=balanced
+    networks:
+      - kvstore-net
+    depends_on:
+      kvstore-1:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # Node 3
+  kvstore-3:
+    build: .
+    container_name: kvstore-3
+    hostname: kvstore-3
+    ports:
+      - "8083:8080"
+      - "7003:7000"
+    volumes:
+      - kvstore-3-data:/data
+    environment:
+      - NODE_ID=node-3
+    command: >
+      --node-id=node-3
+      --bind=0.0.0.0:7000
+      --http=0.0.0.0:8080
+      --data=/data
+      --seeds=kvstore-1:7946,kvstore-2:7946
+      --profile=balanced
+    networks:
+      - kvstore-net
+    depends_on:
+      kvstore-1:
+        condition: service_healthy
+      kvstore-2:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+networks:
+  kvstore-net:
+    driver: bridge
+
+volumes:
+  kvstore-1-data:
+  kvstore-2-data:
+  kvstore-3-data:
