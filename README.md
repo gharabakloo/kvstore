@@ -48,7 +48,7 @@ cd kvstore
 make build
 
 # Or build manually
-go build -o build/kvstore ./cmd/server
+go build -o build/kvstore ./cmd/kvstore
 ```
 
 ### Running a Single Node
@@ -67,13 +67,13 @@ The server will start on `http://localhost:8080` by default.
 
 ```bash
 # Terminal 1 - Start first node (seed)
-./build/kvstore --node-id=node1 --bind=127.0.0.1:7001 --http=127.0.0.1:8081 --data=/tmp/kvstore/node1
+./build/kvstore --node-id=node-1 --bind=127.0.0.1:7001 --http=127.0.0.1:8081 --data=/tmp/kvstore/node-1
 
 # Terminal 2 - Start second node
-./build/kvstore --node-id=node2 --bind=127.0.0.1:7002 --http=127.0.0.1:8082 --data=/tmp/kvstore/node2 --seeds=127.0.0.1:7001
+./build/kvstore --node-id=node-2 --bind=127.0.0.1:7002 --http=127.0.0.1:8082 --data=/tmp/kvstore/node-2 --seeds=127.0.0.1:8001
 
 # Terminal 3 - Start third node
-./build/kvstore --node-id=node3 --bind=127.0.0.1:7003 --http=127.0.0.1:8083 --data=/tmp/kvstore/node3 --seeds=127.0.0.1:7001
+./build/kvstore --node-id=node-3 --bind=127.0.0.1:7003 --http=127.0.0.1:8083 --data=/tmp/kvstore/node-3 --seeds=127.0.0.1:8001
 
 # Or use the convenience command
 make run-cluster
@@ -101,15 +101,15 @@ make docker-down
 
 ```bash
 # PUT - Write a key-value pair
-curl -X PUT http://localhost:8080/keys/mykey \
+curl -X PUT http://localhost:8080/kv/mykey \
   -H "Content-Type: application/json" \
   -d '{"value": "hello world"}'
 
 # GET - Read a value
-curl http://localhost:8080/keys/mykey
+curl http://localhost:8080/kv/mykey
 
 # DELETE - Remove a key
-curl -X DELETE http://localhost:8080/keys/mykey
+curl -X DELETE http://localhost:8080/kv/mykey
 
 # LIST - List all keys (with pagination)
 curl "http://localhost:8080/keys?limit=100&offset=0"
@@ -119,24 +119,35 @@ curl "http://localhost:8080/keys?limit=100&offset=0"
 
 ```bash
 # GET with consistency level
-curl "http://localhost:8080/keys/mykey?consistency=quorum"
+curl "http://localhost:8080/kv/mykey?consistency=quorum"
 
 # Batch operations
-curl -X POST http://localhost:8080/batch \
+curl -X POST http://localhost:8080/batch/put \
   -H "Content-Type: application/json" \
   -d '{
-    "operations": [
-      {"type": "put", "key": "key1", "value": "value1"},
-      {"type": "put", "key": "key2", "value": "value2"},
-      {"type": "delete", "key": "key3"}
+    "items": [
+      {"key": "key1", "value": "value1"},
+      {"key": "key2", "value": "value2"},
+      {"key": "key3", "value": "value3"}
     ]
   }'
 
+curl -X POST http://localhost:8080/batch/get \
+  -H "Content-Type: application/json" \
+  -d '{
+    "keys": ["key1", "key2", "key3"]
+  }'
+
 # Cluster status
-curl http://localhost:8080/admin/cluster/status
+curl http://localhost:8080/cluster/members
+curl http://localhost:8080/cluster/ring
 
 # Node health
 curl http://localhost:8080/health
+curl http://localhost:8080/ready
+
+# Node stats
+curl http://localhost:8080/stats
 
 # Metrics (Prometheus format)
 curl http://localhost:8080/metrics
@@ -468,7 +479,8 @@ The `/metrics` endpoint exposes:
 curl http://localhost:8080/health
 
 # Detailed cluster status
-curl http://localhost:8080/admin/cluster/status
+curl http://localhost:8080/cluster/members
+curl http://localhost:8080/cluster/ring
 ```
 
 ## Security
@@ -495,7 +507,7 @@ TOKEN=$(curl -X POST http://localhost:8080/auth/login \
   -d '{"username":"admin","password":"secretpassword"}' | jq -r .token)
 
 # Use token in requests
-curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/keys/mykey
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8080/kv/mykey
 ```
 
 ## Troubleshooting
@@ -522,19 +534,7 @@ tail -f /var/log/kvstore.log
 # Check compaction status
 curl http://localhost:8080/metrics | grep compaction
 
-# Verify read quorum setting
-curl http://localhost:8080/admin/config
-
 # Consider lowering R value for faster reads
-```
-
-**Problem**: Data inconsistency
-```bash
-# Trigger manual anti-entropy repair
-curl -X POST http://localhost:8080/admin/repair
-
-# Check vector clock conflicts
-curl http://localhost:8080/keys/conflicting-key?show_siblings=true
 ```
 
 ## Contributing

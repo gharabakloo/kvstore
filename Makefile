@@ -3,7 +3,7 @@
 # Build variables
 BINARY_NAME=kvstore
 BUILD_DIR=./build
-MAIN_PATH=./cmd/server
+MAIN_PATH=./cmd/kvstore
 
 # Go parameters
 GOCMD=go
@@ -82,24 +82,24 @@ docker-logs:
 run:
 	@echo "Starting single node..."
 	$(GOBUILD) -o $(BUILD_DIR)/$(BINARY_NAME) $(MAIN_PATH)
-	$(BUILD_DIR)/$(BINARY_NAME) --node-id=local --http=:8080 --data=/tmp/kvstore-local
+	$(BUILD_DIR)/$(BINARY_NAME) --node-id=single --http=:8080 --data=/tmp/kvstore/node-single
 
 # Run 3-node cluster locally
 # Gossip port = Bind port + 1000 (e.g., bind=7001 -> gossip=8001)
 run-cluster:
 	@echo "Starting local cluster..."
 	$(GOBUILD) -o $(BUILD_DIR)/$(BINARY_NAME) $(MAIN_PATH)
-	@rm -rf /tmp/kvstore-1 /tmp/kvstore-2 /tmp/kvstore-3
-	@mkdir -p /tmp/kvstore-1 /tmp/kvstore-2 /tmp/kvstore-3
+	@rm -rf /tmp/kvstore/node-1 /tmp/kvstore/node-2 /tmp/kvstore/node-3
+	@mkdir -p /tmp/kvstore/node-1 /tmp/kvstore/node-2 /tmp/kvstore/node-3
 	@echo "Starting node-1 (seed node)..."
-	$(BUILD_DIR)/$(BINARY_NAME) --node-id=node-1 --http=:8081 --bind=:7001 --data=/tmp/kvstore-1 &
-	@sleep 2
+	$(BUILD_DIR)/$(BINARY_NAME) --node-id=node-1 --http=:8081 --bind=:7001 --data=/tmp/kvstore/node-1 &
+	@sleep 3
 	@echo "Starting node-2..."
-	$(BUILD_DIR)/$(BINARY_NAME) --node-id=node-2 --http=:8082 --bind=:7002 --data=/tmp/kvstore-2 --seeds=127.0.0.1:8001 &
-	@sleep 2
+	$(BUILD_DIR)/$(BINARY_NAME) --node-id=node-2 --http=:8082 --bind=:7002 --data=/tmp/kvstore/node-2 --seeds=127.0.0.1:8001 &
+	@sleep 3
 	@echo "Starting node-3..."
-	$(BUILD_DIR)/$(BINARY_NAME) --node-id=node-3 --http=:8083 --bind=:7003 --data=/tmp/kvstore-3 --seeds=127.0.0.1:8001 &
-	@sleep 2
+	$(BUILD_DIR)/$(BINARY_NAME) --node-id=node-3 --http=:8083 --bind=:7003 --data=/tmp/kvstore/node-3 --seeds=127.0.0.1:8001 &
+	@sleep 3
 	@echo ""
 	@echo "Cluster started! Test with:"
 	@echo "  curl -X PUT http://localhost:8081/kv/hello -d 'world'"
